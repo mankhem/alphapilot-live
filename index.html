@@ -343,15 +343,16 @@ function render(){
   const svTag2 = svPaused ? "OFF — will not trade until you turn it back ON" : svTag;
   const s4Tag = s4Paused ? "OFF — will not trade until you turn it back ON" : (s4.locked ? svTag : "Not locked");
   $("systems").innerHTML =
-    '<div class="sys"><span><b>Posted Alerts</b><br><span class="mut">⭐ top-strike · 2 contracts · ladder exits · 3:55pm ET flatten</span></span>' +
+    '<div class="mut" style="margin-bottom:8px">ON — the system takes new trades. OFF — no new trades; anything already open still closes safely.</div>' +
+    '<div class="sys"><span><b>Posted Alerts</b><br><span class="mut">⭐ picks from the bullish options alerts, traded for you.</span></span>' +
     '<button class="sw '+(pausedPosted?"off":"on")+'" data-toggle="posted" data-on="'+(pausedPosted?"0":"1")+'" role="switch" aria-checked="'+(pausedPosted?"false":"true")+'"><span class="swtx">'+(pausedPosted?"OFF":"ON")+'</span><span class="knob"></span></button></div>' +
-    '<div class="sys"><span><b>Posted Alerts — Bearish</b><br><span class="mut">⭐ top-strike · 2 contracts · ladder exits · 3:55pm ET flatten · puts</span></span>' +
+    '<div class="sys"><span><b>Posted Alerts — Bearish</b><br><span class="mut">⭐ picks from the bearish options alerts, traded for you.</span></span>' +
     '<button class="sw '+(pausedPostedB?"off":"on")+'" data-toggle="postedBearish" data-on="'+(pausedPostedB?"0":"1")+'" role="switch" aria-checked="'+(pausedPostedB?"false":"true")+'"><span class="swtx">'+(pausedPostedB?"OFF":"ON")+'</span><span class="knob"></span></button></div>' +
-    '<div class="sys"><span><b>Playbook VWAP Retest</b><br><span class="mut">14-name whitelist · 1 contract · 10–12 + 2–3:45 ET</span></span>' +
+    '<div class="sys"><span><b>Playbook VWAP Retest</b><br><span class="mut">VWAP retest setups on a set watchlist.</span></span>' +
     '<button class="sw '+(pausedPb?"off":"on")+'" data-toggle="playbook" data-on="'+(pausedPb?"0":"1")+'" role="switch" aria-checked="'+(pausedPb?"false":"true")+'"><span class="swtx">'+(pausedPb?"OFF":"ON")+'</span><span class="knob"></span></button></div>' +
-    '<div class="sys"><span><b>Style 3 — SPY VWAP Picture-Perfect</b>' + (sv.locked ? ' <span class="tag">🔒 LOCKED</span>' : '') + '<br><span class="mut">SPY 0DTE · entries at VWAP after a 0.40% proven move · ' + (sv.contracts||2) + ' contracts · no stop · trail +' + (sv.trailArmPct||10) + '% / ' + (sv.trailDistPts||5) + ' pts · out on VWAP close<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + svTag2 + '</span></span>' +
+    '<div class="sys"><span><b>Style 3 — SPY VWAP Picture-Perfect</b>' + (sv.locked ? ' <span class="tag">🔒 LOCKED</span>' : '') + '<br><span class="mut">SPY options around VWAP — the selective one.<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + svTag2 + '</span></span>' +
     swHtml("spyVwap", svPaused) + '</div>' +
-    '<div class="sys"><span><b>' + (s4.label||'Style 4 — SPY VWAP Every-Touch') + '</b>' + (s4.locked ? ' <span class="tag">🔒 LOCKED</span>' : ' <span class="tag">DRAFT</span>') + '<br><span class="mut">' + (s4.desc||'') + '<br>Backtest: ' + (s4.backtest||'—') + '<br>' + s4Tag + '</span></span>' +
+    '<div class="sys"><span><b>' + (s4.label||'Style 4 — SPY VWAP Every-Touch') + '</b>' + (s4.locked ? ' <span class="tag">🔒 LOCKED</span>' : ' <span class="tag">DRAFT</span>') + '<br><span class="mut">SPY options around VWAP — the active one.<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + s4Tag + '</span></span>' +
     swHtml("style4", s4Paused) + '</div>';
   document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => {
     const style = b.dataset.toggle;
@@ -362,6 +363,8 @@ function render(){
                  : "Bearish entries open up again on the next ⭐ alert. The trader was never stopped.")
       : (style==="spyVwap"||style==="style4")
       ? (pausing ? "The style is switched OFF. It will not take trades — including Monday's start — until you turn it back ON." : "The style is ON and armed. It starts paper trading Monday after the live VWAP check passes.")
+      : style==="playbook"
+      ? (pausing ? "The scanner stops taking new Playbook VWAP Retest trades. Anything already open still closes safely — exits keep running." : "The scanner takes new Playbook trades again.")
       : (pausing ? "The engine stops taking new " + label + " trades. WARNING: pausing Posted Alerts also stops ladder exits on its open positions until resumed." : "The engine restarts and manages its positions again.");
     confirmAction((pausing?"Turn OFF ":"Turn ON ") + label + "?",
       body,
