@@ -46,6 +46,7 @@
   #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid var(--line);color:var(--txt);padding:10px 16px;border-radius:10px;display:none;z-index:60;font-size:14px}
   input[type=password],input[type=text]{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--txt)}
   .stale{color:#f59e0b;font-weight:700}
+  .closed{color:#94a3b8;font-weight:600}
   footer{color:var(--mut);font-size:12px;margin:14px 0;text-align:center}
   #lock{position:fixed;inset:0;background:var(--bg,#0b0f14);z-index:99;display:flex;align-items:center;justify-content:center}
   #lock .box{text-align:center;max-width:300px;width:90%}
@@ -234,13 +235,32 @@ async function loadSnap(){
   }catch(e){ if(!SNAP) $("snapLine").textContent = "Could not load data.json — " + e.message; }
 }
 function fmtTime(iso){ try{ return new Date(iso).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } }
+function pusherWindowOpen(d){
+  // The snapshot pusher runs Mon-Fri 08:00-16:05 America/New_York only; outside
+  // that window the newest snapshot is the last close, not a stale feed.
+  try{
+    const parts = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(d);
+    let wd="", hh=0, mm=0;
+    for(const p of parts){ if(p.type==="weekday") wd=p.value; if(p.type==="hour") hh=(+p.value)%24; if(p.type==="minute") mm=+p.value; }
+    if(wd==="Sat"||wd==="Sun") return false;
+    const mins = hh*60+mm;
+    return mins>=480 && mins<=965;
+  }catch(e){ return true; }
+}
 
 function render(){
   if(!SNAP) return;
   $("netLiq").textContent = money(SNAP.netLiq);
   const dp = $("dayPnl"); dp.textContent = money(SNAP.dayPnL); dp.className = cls(SNAP.dayPnL||0);
   const ageMin = (Date.now() - new Date(SNAP.collectedAt).getTime())/60000;
-  $("snapLine").innerHTML = "Snapshot " + fmtTime(SNAP.collectedAt) + (ageMin>3 ? ' · <span class="stale">STALE (' + Math.round(ageMin) + ' min)</span>' : " · live");
+  let snapSuffix;
+  if(ageMin<=3) snapSuffix = " · live";
+  else if(!pusherWindowOpen(new Date())){
+    let wd=""; try{ wd = new Date(SNAP.collectedAt).toLocaleDateString("en-US",{weekday:"long"}); }catch(e){}
+    snapSuffix = ' · <span class="closed">' + (wd ? wd + " close — " : "") + 'market closed</span>';
+  }
+  else snapSuffix = ' · <span class="stale">STALE (' + Math.round(ageMin) + ' min)</span>';
+  $("snapLine").innerHTML = "Snapshot " + fmtTime(SNAP.collectedAt) + snapSuffix;
   const g = SNAP.gateway||{};
   const pa = (SNAP.systems||{}).postedAlerts||{}, pab = (SNAP.systems||{}).postedBearish||{}, pb = (SNAP.systems||{}).playbook||{};
   $("dots").innerHTML =
