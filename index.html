@@ -129,9 +129,9 @@
   <div class="grid">
     <div class="card">
       <h2>OPEN POSITIONS</h2>
-      <div class="mut" style="margin-bottom:6px">STYLE 1 • POSTED ALERTS</div>
+      <div class="mut" style="margin-bottom:6px">STYLE 1 • BULLISH ALERTS</div>
       <div id="posPosted"></div>
-      <div class="mut" style="margin:12px 0 6px">STYLE 1B • POSTED ALERTS — BEARISH</div>
+      <div class="mut" style="margin:12px 0 6px">STYLE 1B • BEARISH ALERTS</div>
       <div id="posPostedBearish"></div>
       <div class="mut" style="margin:12px 0 6px">STYLE 2 • PLAYBOOK VWAP RETEST</div>
       <div id="posPlaybook"></div>
@@ -159,7 +159,7 @@
         <div id="systems"></div>
         <div class="mut" style="margin:14px 0 4px">PLAYBOOK NAMES — <span style="color:#86efac">green trades</span> · <span style="color:#fca5a5">red doesn't</span> · tap a name to switch it</div>
         <div id="pbAll" class="chips"></div>
-        <div class="mut" style="margin:14px 0 4px">POSTED ALERTS — blocked names are never traded (tap × to unblock)</div>
+        <div class="mut" style="margin:14px 0 4px">BULLISH ALERTS — blocked names are never traded (tap × to unblock)</div>
         <div id="postedBlocked" class="chips"></div>
         <div style="display:flex;gap:6px;margin-top:8px">
           <input id="blockInput" placeholder="Ticker to block — e.g. TSLA" maxlength="8">
@@ -265,8 +265,8 @@ function render(){
   const pa = (SNAP.systems||{}).postedAlerts||{}, pab = (SNAP.systems||{}).postedBearish||{}, pb = (SNAP.systems||{}).playbook||{};
   $("dots").innerHTML =
     '<span class="dot">Gateway <b class="'+(g.status==="live"?"on":"off")+'">● '+(g.label||g.status||"—")+'</b></span>' +
-    '<span class="dot">Posted Alerts <b class="'+(pa.status==="running"?"on":"off")+'">● '+(pa.status||"—")+'</b></span>' +
-    '<span class="dot">Posted Alerts — Bearish <b class="'+(pab.status==="running"?"on":"off")+'">● '+(pab.status||"—")+'</b></span>' +
+    '<span class="dot">Bullish Alerts <b class="'+(pa.status==="running"?"on":"off")+'">● '+(pa.status||"—")+'</b></span>' +
+    '<span class="dot">Bearish Alerts <b class="'+(pab.status==="running"?"on":"off")+'">● '+(pab.status||"—")+'</b></span>' +
     '<span class="dot">Playbook <b class="'+(pb.status==="scanning"||pb.status==="idle"?"on":"off")+'">● '+(pb.status||"—")+'</b></span>';
   const pos = SNAP.positions||[];
   const renderPos = list => list.length ? list.map(p =>
@@ -344,9 +344,9 @@ function render(){
   const s4Tag = s4Paused ? "OFF — will not trade until you turn it back ON" : (s4.locked ? svTag : "Not locked");
   $("systems").innerHTML =
     '<div class="mut" style="margin-bottom:8px">ON — the system takes new trades. OFF — no new trades; anything already open still closes safely.</div>' +
-    '<div class="sys"><span><b>Posted Alerts</b><br><span class="mut">⭐ picks from the bullish options alerts, traded for you.</span></span>' +
+    '<div class="sys"><span><b>Bullish Alerts</b><br><span class="mut">⭐ picks from the bullish options alerts, traded for you.</span></span>' +
     '<button class="sw '+(pausedPosted?"off":"on")+'" data-toggle="posted" data-on="'+(pausedPosted?"0":"1")+'" role="switch" aria-checked="'+(pausedPosted?"false":"true")+'"><span class="swtx">'+(pausedPosted?"OFF":"ON")+'</span><span class="knob"></span></button></div>' +
-    '<div class="sys"><span><b>Posted Alerts — Bearish</b><br><span class="mut">⭐ picks from the bearish options alerts, traded for you.</span></span>' +
+    '<div class="sys"><span><b>Bearish Alerts</b><br><span class="mut">⭐ picks from the bearish options alerts, traded for you.</span></span>' +
     '<button class="sw '+(pausedPostedB?"off":"on")+'" data-toggle="postedBearish" data-on="'+(pausedPostedB?"0":"1")+'" role="switch" aria-checked="'+(pausedPostedB?"false":"true")+'"><span class="swtx">'+(pausedPostedB?"OFF":"ON")+'</span><span class="knob"></span></button></div>' +
     '<div class="sys"><span><b>Playbook VWAP Retest</b><br><span class="mut">VWAP retest setups on a set watchlist.</span></span>' +
     '<button class="sw '+(pausedPb?"off":"on")+'" data-toggle="playbook" data-on="'+(pausedPb?"0":"1")+'" role="switch" aria-checked="'+(pausedPb?"false":"true")+'"><span class="swtx">'+(pausedPb?"OFF":"ON")+'</span><span class="knob"></span></button></div>' +
@@ -356,16 +356,16 @@ function render(){
     swHtml("style4", s4Paused) + '</div>';
   document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => {
     const style = b.dataset.toggle;
-    const label = style==="posted" ? "Posted Alerts" : style==="postedBearish" ? "Posted Alerts — Bearish" : style==="spyVwap" ? "Style 3 — SPY VWAP Picture-Perfect" : style==="style4" ? "Style 4 — SPY VWAP Every-Touch" : "Playbook VWAP Retest";
+    const label = style==="posted" ? "Bullish Alerts" : style==="postedBearish" ? "Bearish Alerts" : style==="spyVwap" ? "Style 3 — SPY VWAP Picture-Perfect" : style==="style4" ? "Style 4 — SPY VWAP Every-Touch" : "Playbook VWAP Retest";
     const pausing = b.dataset.on === "1";
     const body = style==="postedBearish"
-      ? (pausing ? "Only new bearish entries stop. The trader keeps running — open bearish positions keep their ladder exits, and bullish Posted Alerts are not touched."
+      ? (pausing ? "Only new bearish entries stop. The trader keeps running — open bearish positions keep their ladder exits, and Bullish Alerts are not touched."
                  : "Bearish entries open up again on the next ⭐ alert. The trader was never stopped.")
       : (style==="spyVwap"||style==="style4")
       ? (pausing ? "The style is switched OFF. It will not take trades — including Monday's start — until you turn it back ON." : "The style is ON and armed. It starts paper trading Monday after the live VWAP check passes.")
       : style==="playbook"
       ? (pausing ? "The scanner stops taking new Playbook VWAP Retest trades. Anything already open still closes safely — exits keep running." : "The scanner takes new Playbook trades again.")
-      : (pausing ? "The engine stops taking new " + label + " trades. WARNING: pausing Posted Alerts also stops ladder exits on its open positions until resumed." : "The engine restarts and manages its positions again.");
+      : (pausing ? "The engine stops taking new " + label + " trades. WARNING: pausing Bullish Alerts also stops ladder exits on its open positions until resumed." : "The engine restarts and manages its positions again.");
     confirmAction((pausing?"Turn OFF ":"Turn ON ") + label + "?",
       body,
       {type:(pausing?"pause":"resume"), style});
