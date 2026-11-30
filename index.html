@@ -269,10 +269,10 @@ function render(){
   const pos = SNAP.positions||[];
   const renderPos = list => list.length ? list.map(p =>
     '<div class="pos"><div><b>'+p.ticker+'</b> '+p.strike+p.right+' · exp '+p.expiry+' ×'+(+p.qty)+
-    (p.adopted?' <span class="tag">adopted</span>':"")+(p.locked?' <span class="tag">locked</span>':"")+
+    (p.adopted?' <span class="tag">adopted</span>':"")+(p.locked?' <span class="tag">locked</span>':"")+(p.swing?' <span class="tag">swing</span>':"")+
     '<br><span class="mut">'+(+p.entry).toFixed(2)+' → '+(+p.mark).toFixed(4)+(p.stopPx?' · stop '+p.stopPx:"")+' · in '+fmtTime(p.enteredAt)+'</span></div>'+
     '<div class="pl '+cls(p.unrealizedPnL)+'">'+money(p.unrealizedPnL)+'<span>'+(p.pnlPct>=0?"+":"")+p.pnlPct+'%</span>'+
-    '<span style="display:flex;gap:5px;margin-top:5px">'+((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
+    '<span style="display:flex;gap:5px;margin-top:5px">'+((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button><button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
     '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button></span></div></div>').join("")
     : '';
   $("posPosted").innerHTML = renderPos(pos.filter(p=>p.style==="posted"));
@@ -327,6 +327,22 @@ function render(){
       on ? "This trade only: its stop moves to breakeven (" + (+p.entry).toFixed(2) + ") once it has traded +10%. The rest of the ladder keeps running on top. Turn it off anytime and it goes straight back to the classic rules."
          : "This trade goes back to the classic ladder rules \u2014 breakeven only at the +25% step.",
       {type:"be", occ:p.occ, on});
+  });
+  document.querySelectorAll("[data-bestop]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bestop);
+    if(!p) return;
+    confirmAction("Stop at breakeven \u2014 " + p.ticker + " " + p.strike + p.right + "?",
+      "This trade only: its stop moves to your entry (" + (+p.entry).toFixed(2) + ") right now, and from there it can only move up \u2014 the ladder keeps ratcheting above it. If the price is already under your entry, the position sells at market on the next check (about 30 seconds). One-way: it cannot be turned back off.",
+      {type:"bestop", occ:p.occ, on:true});
+  });
+  document.querySelectorAll("[data-swing]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.swing);
+    if(!p) return;
+    const on = b.dataset.on !== "1";
+    confirmAction((on?"Swing overnight":"Stop swinging") + " \u2014 " + p.ticker + " " + p.strike + p.right + "?",
+      on ? "This trade will NOT be flattened at 3:50 PM ET \u2014 it rides overnight. Warning: stops do not protect against overnight gaps; it can open far through your stop tomorrow. Everything you do not flag still flattens as usual."
+         : "This trade goes back to the normal rule \u2014 it flattens at 3:50 PM ET today.",
+      {type:"swing", occ:p.occ, on});
   });
   if(!viewDate) renderToday();
   const pausedPosted = pa.status === "paused";
