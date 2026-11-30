@@ -128,17 +128,18 @@
   <div class="grid">
     <div class="card">
       <h2>OPEN POSITIONS</h2>
-      <div class="mut" style="margin-bottom:6px">STYLE 1 • BULLISH ALERTS</div>
+      <div class="mut" id="hdrPosted" style="margin-bottom:6px">STYLE 1 • BULLISH ALERTS</div>
       <div id="posPosted"></div>
-      <div class="mut" style="margin:12px 0 6px">STYLE 1B • BEARISH ALERTS</div>
+      <div class="mut" id="hdrPostedBearish" style="margin:12px 0 6px">STYLE 1B • BEARISH ALERTS</div>
       <div id="posPostedBearish"></div>
-      <div class="mut" style="margin:12px 0 6px">STYLE 2 • PLAYBOOK VWAP RETEST</div>
+      <div class="mut" id="hdrPlaybook" style="margin:12px 0 6px">STYLE 2 • PLAYBOOK VWAP RETEST</div>
       <div id="posPlaybook"></div>
-      <div class="mut" style="margin:12px 0 6px">STYLE 3 • SPY VWAP PICTURE-PERFECT</div>
+      <div class="mut" id="hdrSpy" style="margin:12px 0 6px">STYLE 3 • SPY VWAP PICTURE-PERFECT</div>
       <div id="posSpy"></div>
-      <div class="mut" style="margin:12px 0 6px">STYLE 4 • SPY VWAP EVERY-TOUCH</div>
+      <div class="mut" id="hdrStyle4" style="margin:12px 0 6px">STYLE 4 • SPY VWAP EVERY-TOUCH</div>
       <div id="posStyle4"></div>
       <div id="posOther"></div>
+      <div id="posNone"></div>
       <div class="mut" style="margin:14px 0 6px">ORDERS WAITING TO FILL</div>
       <div id="openOrders"></div>
     </div>
@@ -273,12 +274,14 @@ function render(){
     '<div class="pl '+cls(p.unrealizedPnL)+'">'+money(p.unrealizedPnL)+'<span>'+(p.pnlPct>=0?"+":"")+p.pnlPct+'%</span>'+
     '<span style="display:flex;gap:5px;margin-top:5px">'+((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
     '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button></span></div></div>').join("")
-    : '<div class="mut" style="padding:6px 0">No open positions right now</div>';
+    : '';
   $("posPosted").innerHTML = renderPos(pos.filter(p=>p.style==="posted"));
   $("posPostedBearish").innerHTML = renderPos(pos.filter(p=>p.style==="postedBearish"));
   $("posPlaybook").innerHTML = renderPos(pos.filter(p=>p.style==="playbook"));
   $("posSpy").innerHTML = renderPos(pos.filter(p=>p.style==="spyvwap"));
   $("posStyle4").innerHTML = renderPos(pos.filter(p=>p.style==="style4"));
+  [["posted","posPosted","hdrPosted"],["postedBearish","posPostedBearish","hdrPostedBearish"],["playbook","posPlaybook","hdrPlaybook"],["spyvwap","posSpy","hdrSpy"],["style4","posStyle4","hdrStyle4"]].forEach(([st,bd,hd])=>{ const has=pos.some(p=>p.style===st); $(bd).style.display=has?"":"none"; $(hd).style.display=has?"":"none"; });
+  $("posNone").innerHTML = pos.length ? "" : '<div class="mut" style="padding:6px 0">No open positions right now</div>';
   const other = pos.filter(p=>p.style!=="posted"&&p.style!=="postedBearish"&&p.style!=="playbook"&&p.style!=="spyvwap"&&p.style!=="style4");
   $("posOther").innerHTML = other.length ? '<div class="mut" style="margin:12px 0 6px">UNASSIGNED</div>' + renderPos(other) : "";
   const oo = SNAP.openOrders||[];
