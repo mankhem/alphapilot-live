@@ -17,7 +17,6 @@
   .dot{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:12px;background:var(--card)}
   .on{color:var(--grn)} .off{color:var(--red)}
   .grid{display:grid;grid-template-columns:1fr;gap:16px}
-  @media(min-width:900px){.grid{grid-template-columns:1.6fr 1fr}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
   h2{font-size:13px;letter-spacing:.06em;margin:0 0 10px}
   .pos{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--card2);display:flex;justify-content:space-between;gap:10px}
@@ -143,8 +142,7 @@
       <div class="mut" style="margin:14px 0 6px">ORDERS WAITING TO FILL</div>
       <div id="openOrders"></div>
     </div>
-    <div>
-      <div class="card" style="margin-bottom:16px">
+    <div class="card">
         <h2>TRADES — <span id="tradesDayLabel">TODAY</span></h2>
         <div class="daybar">
           <button id="dayToday" class="on">Today</button>
@@ -166,11 +164,10 @@
           <button id="blockBtn">Block</button>
         </div>
       </div>
-      <div class="card" style="margin-top:16px">
+      <div class="card">
         <h2>COMMAND LOG</h2>
         <div id="cmdLog" class="mut">No commands yet today.</div>
       </div>
-    </div>
   </div>
   <footer>Broker is ground truth · Paper account only · AlphaPilot</footer>
 </div>
