@@ -127,6 +127,19 @@
 
   <div class="grid">
     <div class="card">
+      <h2>ALPHA SPX — MANUAL TRADE</h2>
+      <div class="mut" style="margin-bottom:8px">Your hand trade. DAY limit at your MAX — fills only inside your band, never above it. No ladder: you manage it with the BE buttons, Swing and Close. Members copy your fill and your moves.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+        <label class="mut">Expiry<br><input type="date" id="spxExp" style="padding:7px"></label>
+        <label class="mut">Type<br><span style="display:flex;gap:5px"><button id="spxCall" class="on">CALL</button><button id="spxPut">PUT</button></span></label>
+        <label class="mut">Strike<br><span style="display:flex;gap:5px;align-items:center"><button id="spxDn" style="padding:7px 10px">−5</button><input type="number" id="spxStrike" step="5" style="width:90px;padding:7px"><button id="spxUp" style="padding:7px 10px">+5</button></span></label>
+        <label class="mut">Fill min<br><input type="number" id="spxLo" step="0.05" min="0" style="width:80px;padding:7px"></label>
+        <label class="mut">Fill max<br><input type="number" id="spxHi" step="0.05" min="0" style="width:80px;padding:7px"></label>
+        <label class="mut">Qty<br><input type="number" id="spxQty" step="1" min="1" max="50" value="1" style="width:60px;padding:7px"></label>
+        <button id="spxEnter" style="background:#14532d;border-color:#22c55e;color:#bbf7d0;padding:9px 16px">ENTER TRADE</button>
+      </div>
+    </div>
+    <div class="card">
       <h2>OPEN POSITIONS</h2>
       <div class="mut" id="hdrPosted" style="margin-bottom:6px">STYLE 1 • BULLISH ALERTS</div>
       <div id="posPosted"></div>
@@ -138,6 +151,8 @@
       <div id="posSpy"></div>
       <div class="mut" id="hdrStyle4" style="margin:12px 0 6px">STYLE 4 • SPY VWAP EVERY-TOUCH</div>
       <div id="posStyle4"></div>
+      <div class="mut" id="hdrSpxManual" style="margin:12px 0 6px">ALPHA SPX • MANUAL TRADES</div>
+      <div id="posSpxManual"></div>
       <div id="posOther"></div>
       <div id="posNone"></div>
       <div class="mut" style="margin:14px 0 6px">ORDERS WAITING TO FILL</div>
@@ -260,19 +275,20 @@ function render(){
   else snapSuffix = ' · <span class="stale">STALE (' + Math.round(ageMin) + ' min)</span>';
   $("snapLine").innerHTML = "Snapshot " + fmtTime(SNAP.collectedAt) + snapSuffix;
   const g = SNAP.gateway||{};
-  const pa = (SNAP.systems||{}).postedAlerts||{}, pab = (SNAP.systems||{}).postedBearish||{}, pb = (SNAP.systems||{}).playbook||{};
+  const pa = (SNAP.systems||{}).postedAlerts||{}, pab = (SNAP.systems||{}).postedBearish||{}, pb = (SNAP.systems||{}).playbook||{}, sm = (SNAP.systems||{}).spxManual||{};
   $("dots").innerHTML =
     '<span class="dot">Gateway <b class="'+(g.status==="live"?"on":"off")+'">● '+(g.label||g.status||"—")+'</b></span>' +
     '<span class="dot">Bullish Alerts <b class="'+(pa.status==="running"?"on":"off")+'">● '+(pa.status||"—")+'</b></span>' +
     '<span class="dot">Bearish Alerts <b class="'+(pab.status==="running"?"on":"off")+'">● '+(pab.status||"—")+'</b></span>' +
-    '<span class="dot">Playbook <b class="'+(pb.status==="scanning"||pb.status==="idle"?"on":"off")+'">● '+(pb.status||"—")+'</b></span>';
+    '<span class="dot">Playbook <b class="'+(pb.status==="scanning"||pb.status==="idle"?"on":"off")+'">● '+(pb.status||"—")+'</b></span>' +
+    '<span class="dot">ALPHA SPX <b class="'+(sm.status==="running"?"on":"off")+'">● '+(sm.status||"—")+'</b></span>';
   const pos = SNAP.positions||[];
   const renderPos = list => list.length ? list.map(p =>
     '<div class="pos"><div><b>'+p.ticker+'</b> '+p.strike+p.right+' · exp '+p.expiry+' ×'+(+p.qty)+
     (p.adopted?' <span class="tag">adopted</span>':"")+(p.locked?' <span class="tag">locked</span>':"")+(p.swing?' <span class="tag">swing</span>':"")+
     '<br><span class="mut">'+(+p.entry).toFixed(2)+' → '+(+p.mark).toFixed(4)+(p.stopPx?' · stop '+p.stopPx:"")+' · in '+fmtTime(p.enteredAt)+'</span></div>'+
     '<div class="pl '+cls(p.unrealizedPnL)+'">'+money(p.unrealizedPnL)+'<span>'+(p.pnlPct>=0?"+":"")+p.pnlPct+'%</span>'+
-    '<span style="display:flex;gap:5px;margin-top:5px">'+((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button><button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
+    '<span style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">'+((["posted","postedBearish","playbook","spxManual"].includes(p.style))?((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button>':"")+[10,20,50].map(pc=>'<button data-bepct="'+p.occ+'" data-pct="'+(pc/100)+'" title="Set this trade stop at entry +'+pc+'% \u2014 raise-only, this trade only" style="'+((p.bePct||0)>=pc?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +'+pc+'%</button>').join("")+'<button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
     '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button></span></div></div>').join("")
     : '';
   $("posPosted").innerHTML = renderPos(pos.filter(p=>p.style==="posted"));
@@ -280,9 +296,10 @@ function render(){
   $("posPlaybook").innerHTML = renderPos(pos.filter(p=>p.style==="playbook"));
   $("posSpy").innerHTML = renderPos(pos.filter(p=>p.style==="spyvwap"));
   $("posStyle4").innerHTML = renderPos(pos.filter(p=>p.style==="style4"));
-  [["posted","posPosted","hdrPosted"],["postedBearish","posPostedBearish","hdrPostedBearish"],["playbook","posPlaybook","hdrPlaybook"],["spyvwap","posSpy","hdrSpy"],["style4","posStyle4","hdrStyle4"]].forEach(([st,bd,hd])=>{ const has=pos.some(p=>p.style===st); $(bd).style.display=has?"":"none"; $(hd).style.display=has?"":"none"; });
+  $("posSpxManual").innerHTML = renderPos(pos.filter(p=>p.style==="spxManual"));
+  [["posted","posPosted","hdrPosted"],["postedBearish","posPostedBearish","hdrPostedBearish"],["playbook","posPlaybook","hdrPlaybook"],["spyvwap","posSpy","hdrSpy"],["style4","posStyle4","hdrStyle4"],["spxManual","posSpxManual","hdrSpxManual"]].forEach(([st,bd,hd])=>{ const has=pos.some(p=>p.style===st); $(bd).style.display=has?"":"none"; $(hd).style.display=has?"":"none"; });
   $("posNone").innerHTML = pos.length ? "" : '<div class="mut" style="padding:6px 0">No open positions right now</div>';
-  const other = pos.filter(p=>p.style!=="posted"&&p.style!=="postedBearish"&&p.style!=="playbook"&&p.style!=="spyvwap"&&p.style!=="style4");
+  const other = pos.filter(p=>p.style!=="posted"&&p.style!=="postedBearish"&&p.style!=="playbook"&&p.style!=="spyvwap"&&p.style!=="style4"&&p.style!=="spxManual");
   $("posOther").innerHTML = other.length ? '<div class="mut" style="margin:12px 0 6px">UNASSIGNED</div>' + renderPos(other) : "";
   const oo = SNAP.openOrders||[];
   $("openOrders").innerHTML = oo.length ? oo.map(o =>
@@ -328,6 +345,15 @@ function render(){
          : "This trade goes back to the classic ladder rules \u2014 breakeven only at the +25% step.",
       {type:"be", occ:p.occ, on});
   });
+  document.querySelectorAll("[data-bepct]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bepct);
+    if(!p) return;
+    const pct = parseFloat(b.dataset.pct);
+    const stop = (+p.entry)*(1+pct);
+    confirmAction("BE stop at +"+Math.round(pct*100)+"% \u2014 " + p.ticker + " " + p.strike + p.right + "?",
+      "This trade only: its stop is set at " + stop.toFixed(2) + " (your entry " + (+p.entry).toFixed(2) + " + " + Math.round(pct*100) + "%), effective on the next check (about 30 seconds). Raise-only \u2014 a stop already higher than this stays where it is. On Bullish, Bearish and Playbook trades the ladder keeps managing on top; on an ALPHA SPX manual trade this stop is the management. Members holding a copy get the same stop-set.",
+      {type:"bepct", occ:p.occ, pct});
+  });
   document.querySelectorAll("[data-bestop]").forEach(b => b.onclick = () => {
     const p = pos.find(x=>x.occ===b.dataset.bestop);
     if(!p) return;
@@ -348,6 +374,8 @@ function render(){
   const pausedPosted = pa.status === "paused";
   const pausedPostedB = pab.status === "paused";
   const pausedPb = pb.status === "paused";
+  const smx = (SNAP.systems||{}).spxManual||{};
+  const smxPaused = !!smx.paused;
   const sv = (SNAP.systems||{}).spyVwap||{};
   const s4 = (SNAP.systems||{}).style4||{};
   const svTag = sv.status === "running" ? "Running · paper"
@@ -369,16 +397,20 @@ function render(){
     '<div class="sys"><span><b>Style 3 — SPY VWAP Picture-Perfect</b>' + (sv.locked ? ' <span class="tag">🔒 LOCKED</span>' : '') + '<br><span class="mut">SPY options around VWAP — the selective one.<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + svTag2 + '</span></span>' +
     swHtml("spyVwap", svPaused) + '</div>' +
     '<div class="sys"><span><b>' + (s4.label||'Style 4 — SPY VWAP Every-Touch') + '</b>' + (s4.locked ? ' <span class="tag">🔒 LOCKED</span>' : ' <span class="tag">DRAFT</span>') + '<br><span class="mut">SPY options around VWAP — the active one.<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + s4Tag + '</span></span>' +
-    swHtml("style4", s4Paused) + '</div>';
+    swHtml("style4", s4Paused) + '</div>' +
+    '<div class="sys"><span><b>ALPHA SPX — Manual</b><br><span class="mut">Your hand trades from the ticket above. OFF stops new tickets only \u2014 an open manual trade keeps its stops and the 3:50 PM ET flatten.</span></span>' +
+    swHtml("spxManual", smxPaused) + '</div>';
   document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => {
     const style = b.dataset.toggle;
-    const label = style==="posted" ? "Bullish Alerts" : style==="postedBearish" ? "Bearish Alerts" : style==="spyVwap" ? "Style 3 — SPY VWAP Picture-Perfect" : style==="style4" ? "Style 4 — SPY VWAP Every-Touch" : "Playbook VWAP Retest";
+    const label = style==="posted" ? "Bullish Alerts" : style==="postedBearish" ? "Bearish Alerts" : style==="spyVwap" ? "Style 3 — SPY VWAP Picture-Perfect" : style==="style4" ? "Style 4 — SPY VWAP Every-Touch" : style==="spxManual" ? "ALPHA SPX — Manual" : "Playbook VWAP Retest";
     const pausing = b.dataset.on === "1";
     const body = style==="postedBearish"
       ? (pausing ? "Only new bearish entries stop. The trader keeps running — open bearish positions keep their ladder exits, and Bullish Alerts are not touched."
                  : "Bearish entries open up again on the next ⭐ alert. The trader was never stopped.")
       : (style==="spyVwap"||style==="style4")
       ? (pausing ? "The style is switched OFF. It will not take trades — including Monday's start — until you turn it back ON." : "The style is ON and armed. It starts paper trading Monday after the live VWAP check passes.")
+      : style==="spxManual"
+      ? (pausing ? "New manual SPX tickets stop. An open manual trade is untouched — its stops and the 3:50 PM ET flatten keep running." : "Manual SPX tickets are accepted again.")
       : style==="playbook"
       ? (pausing ? "The scanner stops taking new Playbook VWAP Retest trades. Anything already open still closes safely — exits keep running." : "The scanner takes new Playbook trades again.")
       : (pausing ? "Only new bullish entries stop. The trader keeps running — open positions keep their ladder exits, and Bearish Alerts are not touched." : "Bullish entries open up again on the next ⭐ alert. The trader was never stopped.");
@@ -516,6 +548,23 @@ $("flattenBtn").onclick = () => {
   const n = (SNAP&&SNAP.positions||[]).length;
   confirmAction("FLATTEN ALL — close every position?",
     "Market sell ALL " + n + " open position(s) at the broker (paper). This cannot be undone.", {type:"flatten"});
+};
+let spxRight = "C";
+if(!$("spxExp").value) $("spxExp").value = new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+$("spxCall").onclick = () => { spxRight = "C"; $("spxCall").classList.add("on"); $("spxPut").classList.remove("on"); };
+$("spxPut").onclick = () => { spxRight = "P"; $("spxPut").classList.add("on"); $("spxCall").classList.remove("on"); };
+$("spxDn").onclick = () => { const el = $("spxStrike"); el.value = Math.max(5, (parseFloat(el.value)||0) - 5); };
+$("spxUp").onclick = () => { const el = $("spxStrike"); el.value = (parseFloat(el.value)||0) + 5; };
+$("spxEnter").onclick = () => {
+  const expiry = $("spxExp").value, strike = parseFloat($("spxStrike").value),
+        lo = parseFloat($("spxLo").value), hi = parseFloat($("spxHi").value),
+        qty = parseInt($("spxQty").value, 10);
+  if(!expiry || !(strike>0) || !(lo>0) || !(hi>=lo) || !(qty>=1)){
+    toast("Check the ticket: expiry, strike, band (max \u2265 min) and qty."); return;
+  }
+  confirmAction("Enter SPX " + strike + spxRight + " \u00d7" + qty + "?",
+    "Expiry " + expiry + ". DAY limit at " + hi.toFixed(2) + " \u2014 fills only between " + lo.toFixed(2) + " and " + hi.toFixed(2) + ", never above. No ladder on this trade: you manage it with the BE buttons, Swing and Close. Members copy your fill.",
+    {type:"spx_enter", expiry, right:spxRight, strike, bandLo:lo, bandHi:hi, qty});
 };
 $("refreshBtn").onclick = async () => { toast("Refreshing…"); await loadSnap(); await loadCmdLog(); toast("Updated " + new Date().toLocaleTimeString()); };
 $("keyBtn").onclick = () => {
