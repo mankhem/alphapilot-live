@@ -289,7 +289,8 @@ function render(){
     '<br><span class="mut">'+(+p.entry).toFixed(2)+' → '+(+p.mark).toFixed(4)+(p.stopPx?' · stop '+p.stopPx:"")+' · in '+fmtTime(p.enteredAt)+'</span></div>'+
     '<div class="pl '+cls(p.unrealizedPnL)+'">'+money(p.unrealizedPnL)+'<span>'+(p.pnlPct>=0?"+":"")+p.pnlPct+'%</span>'+
     '<span style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">'+((["posted","postedBearish","playbook","spxManual"].includes(p.style))?((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button>':"")+[10,20,50].map(pc=>'<button data-bepct="'+p.occ+'" data-pct="'+(pc/100)+'" title="Set this trade stop at entry +'+pc+'% \u2014 raise-only, this trade only" style="'+((p.bePct||0)>=pc?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +'+pc+'%</button>').join("")+'<button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
-    '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button></span></div></div>').join("")
+    '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button>'+
+    '<span style="display:inline-flex;gap:4px;align-items:center"><input data-bracket-input="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell floor" value="'+(p.bracketFloor||"")+'" title="Sell bracket: a DAY limit sell for the FULL position rests at this floor — fills at the floor or better, never below" style="width:76px;padding:4px 6px;font-size:12px"><button data-bracket-set="'+p.occ+'" title="Rest the sell bracket at the floor in the box — tapping again with a new floor replaces the resting order" style="'+(p.bracketFloor?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SELL @ FLOOR</button>'+(p.bracketFloor?'<button data-bracket-cancel="'+p.occ+'" title="Cancel the resting sell bracket">✕ '+(+p.bracketFloor).toFixed(2)+'</button>':"")+'</span></span></div></div>').join("")
     : '';
   $("posPosted").innerHTML = renderPos(pos.filter(p=>p.style==="posted"));
   $("posPostedBearish").innerHTML = renderPos(pos.filter(p=>p.style==="postedBearish"));
@@ -360,6 +361,23 @@ function render(){
     confirmAction("Stop at breakeven \u2014 " + p.ticker + " " + p.strike + p.right + "?",
       "This trade only: its stop moves to your entry (" + (+p.entry).toFixed(2) + ") right now, and from there it can only move up \u2014 the ladder keeps ratcheting above it. If the price is already under your entry, the position sells at market on the next check (about 30 seconds). One-way: it cannot be turned back off.",
       {type:"bestop", occ:p.occ, on:true});
+  });
+  document.querySelectorAll("[data-bracket-set]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bracketSet);
+    if(!p) return;
+    const inp = document.querySelector('[data-bracket-input="'+p.occ+'"]');
+    const floor = inp ? parseFloat(inp.value) : NaN;
+    if(!(floor > 0)){ toast("Type a sell floor above 0 first — the bracket rests a limit sell at that price."); return; }
+    confirmAction((p.bracketFloor?"Replace":"Set") + " sell bracket — " + p.ticker + " " + p.strike + p.right + "?",
+      "A DAY limit sell for ALL " + (+p.qty) + " contract(s) rests at " + floor.toFixed(2) + " (paper). It fills at " + floor.toFixed(2) + " or better — never below. " + (p.bracketFloor ? "This replaces the resting bracket at " + (+p.bracketFloor).toFixed(2) + ". " : "") + "The system always wins: any stop, ladder exit or the 3:50 PM ET flatten cancels the bracket first and sells its way. Members holding a copy rest the same floor on theirs.",
+      {type:"bracketsell", occ:p.occ, floor});
+  });
+  document.querySelectorAll("[data-bracket-cancel]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bracketCancel);
+    if(!p) return;
+    confirmAction("Cancel sell bracket — " + p.ticker + " " + p.strike + p.right + "?",
+      "The resting DAY limit sell at " + (+p.bracketFloor).toFixed(2) + " is pulled (paper). The position stays open under its normal rules, and members holding a copy pull theirs too.",
+      {type:"bracketsell_cancel", occ:p.occ});
   });
   document.querySelectorAll("[data-swing]").forEach(b => b.onclick = () => {
     const p = pos.find(x=>x.occ===b.dataset.swing);
