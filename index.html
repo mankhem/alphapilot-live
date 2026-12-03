@@ -640,34 +640,50 @@ async function sendCommand(cmd, label){
   toast("Sending command…");
   const full = {id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), ts: new Date().toISOString(), status:"pending", ...cmd};
   // Fast lane first (2026-12-03 speed build): POST straight to the
-  // relay Worker — the commander is subscribed there and executes
-  // within ~1s, no GitHub round trip. Any failure (an older Worker
-  // without /cmd, a network hiccup) falls back to the GitHub write.
+  // relay Worker on its workers.dev host (the custom domain is
+  // GitHub Pages — /cmd* does not exist there) — the commander is
+  // subscribed there and executes within ~1s, no GitHub round trip.
+  // Any failure (an older Worker without /cmd, a network hiccup)
+  // falls back to the GitHub write. A relay POST that merely
+  // SUCCEEDS is not proof of delivery, though: the relay can accept
+  // a tap and strand it in its pending store when the commander's
+  // relay subscription is down (proven 2026-12-03, the 19:11Z tap:
+  // POST returned ok, /cmdstatus said "sent" forever, nothing
+  // executed, and the GitHub fallback never fired because the POST
+  // itself had "worked"). watchCommand therefore re-sends through
+  // GitHub if no result lands within a few seconds.
   let viaRelay = false;
   try{
     const rc = await fetch(RELAY + "/cmd?k=" + encodeURIComponent(STREAM_K), {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(full), signal: AbortSignal.timeout(2500)});
     viaRelay = rc.ok;
   }catch(e){ viaRelay = false; }
-  if(!viaRelay){
+  // The GitHub write, factored out: used at once when the relay
+  // refuses the tap, and by watchCommand when the relay accepted
+  // the tap but nobody executes it. Resolves to null on success
+  // (including "already there"), or to the last error.
+  const sendViaGitHub = async () => {
     let lastErr = null;
     for(let attempt = 1; attempt <= 5; attempt++){
       try{
         const {data, sha} = await ghGet("commands.json");
         data.commands = data.commands || [];
-        if(data.commands.some(c => c.id === full.id)){ lastErr = null; break; }
+        if(data.commands.some(c => c.id === full.id)){ return null; }
         data.commands.push(full);
         await ghPut("commands.json", data, sha, "alphapilot command " + full.type);
-        lastErr = null;
-        break;
+        fetch("https://purge.jsdelivr.net/gh/mankhem/alphapilot-data@data/commands.json").catch(()=>{});
+        return null;
       }catch(e){
         lastErr = e;
         await new Promise(res => setTimeout(res, 1200 * attempt));
       }
     }
-    if(lastErr){ pill("bad", "✗ " + (label || cmd.type) + " — could not send: " + lastErr.message + " — tap again to retry."); return; }
-    fetch("https://purge.jsdelivr.net/gh/mankhem/alphapilot-data@data/commands.json").catch(()=>{});
+    return lastErr;
+  };
+  if(!viaRelay){
+    const ghErr = await sendViaGitHub();
+    if(ghErr){ pill("bad", "✗ " + (label || cmd.type) + " — could not send — tap again.", 25000); return; }
   }
-  watchCommand(full.id, label || cmd.type, cmd, viaRelay);
+  watchCommand(full.id, label || cmd.type, cmd, viaRelay, viaRelay ? sendViaGitHub : null);
   setTimeout(loadCmdLog, 4000); setTimeout(loadCmdLog, 16000); setTimeout(()=>{loadCmdLog(); loadSnap();}, 32000);
 }
 let pillTimer = null;
@@ -680,7 +696,7 @@ function pill(state, msg, holdMs){
   if(pillTimer) clearTimeout(pillTimer);
   if(holdMs) pillTimer = setTimeout(()=>{ p.style.display = "none"; }, holdMs);
 }
-async function watchCommand(id, label, cmd, viaRelay){
+async function watchCommand(id, label, cmd, viaRelay, relayFallback){
   pill("wait", "⏳ " + label + " — sent, waiting for the engine…");
   let baseQty = null;
   if(cmd.type === "close" && SNAP && SNAP.positions){
@@ -691,7 +707,11 @@ async function watchCommand(id, label, cmd, viaRelay){
   if(viaRelay){
     // Relay: the commander posts the outcome back to the Worker —
     // poll /cmdstatus at 1s (the GitHub/CDN watch below needs ~4s
-    // per look and a CDN purge on top).
+    // per look and a CDN purge on top). If ~8s pass with no result,
+    // the tap is stranded in the relay (see sendCommand): fire the
+    // SAME command (same id — the commanders dedupe by id) through
+    // the GitHub door as well, and watch both doors for the result.
+    let ghWatch = false;
     for(let i = 0; i < 60 && !result; i++){
       await new Promise(r => setTimeout(r, 1000));
       try{
@@ -700,6 +720,17 @@ async function watchCommand(id, label, cmd, viaRelay){
         if(j.status === "done") result = j.result || "done";
         else if(j.status === "failed") result = "FAILED: " + (j.result || "command failed");
       }catch(e){}
+      if(!result && relayFallback && i === 7){
+        relayFallback().then(ghErr => { if(!ghErr) ghWatch = true; }).catch(()=>{});
+      }
+      if(!result && ghWatch && i % 4 === 3){
+        try{
+          const j = await fetchRepoFile("commands.json", CMDS_URL);
+          const c = (j.commands || []).find(x => x.id === id);
+          if(c && c.status === "done") result = c.result || "done";
+          else if(c && c.status === "failed") result = "FAILED: " + (c.result || "command failed");
+        }catch(e){}
+      }
     }
   } else {
     for(let i = 0; i < 40 && !result; i++){
@@ -708,11 +739,12 @@ async function watchCommand(id, label, cmd, viaRelay){
         const j = await fetchRepoFile("commands.json", CMDS_URL);
         const c = (j.commands || []).find(x => x.id === id);
         if(c && c.status === "done") result = c.result || "done";
+        else if(c && c.status === "failed") result = "FAILED: " + (c.result || "command failed");
       }catch(e){}
       loadCmdLog();
     }
   }
-  if(!result){ pill("wait", "⏳ " + label + " — still waiting. Check the command log below.", 20000); return; }
+  if(!result){ pill("bad", "✗ " + label + " — could not send — tap again.", 25000); return; }
   if(result.indexOf("FAILED") !== 0){ pill("ok", "✓ " + label + " — " + result, 20000); loadSnap(); return; }
   if(cmd.type === "close"){
     // Paper fills often land after the 30s window the commander watches.
