@@ -231,6 +231,7 @@ async function fetchRepoFile(path, cdnUrl){
 }
 
 const STREAM_K = new URLSearchParams(location.search).get("k") || "nSMoREQq53c_9kn9l6iQRMmbQO68s66Z"; // key baked in at alpha's direction (2026-11-24) so the bare live address works fully
+const RELAY = "https://alphapilot-live.thealphatradingpro.workers.dev";
 let ES = null;
 function ensureStream(){
   if(!STREAM_K || ES) return;
@@ -615,24 +616,35 @@ async function sendCommand(cmd, label){
   if(!token()){ toast("Set the command key first (🔑 button)."); return; }
   toast("Sending command…");
   const full = {id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), ts: new Date().toISOString(), status:"pending", ...cmd};
-  let lastErr = null;
-  for(let attempt = 1; attempt <= 5; attempt++){
-    try{
-      const {data, sha} = await ghGet("commands.json");
-      data.commands = data.commands || [];
-      if(data.commands.some(c => c.id === full.id)){ lastErr = null; break; }
-      data.commands.push(full);
-      await ghPut("commands.json", data, sha, "alphapilot command " + full.type);
-      lastErr = null;
-      break;
-    }catch(e){
-      lastErr = e;
-      await new Promise(res => setTimeout(res, 1200 * attempt));
+  // Fast lane first (2026-12-03 speed build): POST straight to the
+  // relay Worker — the commander is subscribed there and executes
+  // within ~1s, no GitHub round trip. Any failure (an older Worker
+  // without /cmd, a network hiccup) falls back to the GitHub write.
+  let viaRelay = false;
+  try{
+    const rc = await fetch(RELAY + "/cmd?k=" + encodeURIComponent(STREAM_K), {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(full), signal: AbortSignal.timeout(2500)});
+    viaRelay = rc.ok;
+  }catch(e){ viaRelay = false; }
+  if(!viaRelay){
+    let lastErr = null;
+    for(let attempt = 1; attempt <= 5; attempt++){
+      try{
+        const {data, sha} = await ghGet("commands.json");
+        data.commands = data.commands || [];
+        if(data.commands.some(c => c.id === full.id)){ lastErr = null; break; }
+        data.commands.push(full);
+        await ghPut("commands.json", data, sha, "alphapilot command " + full.type);
+        lastErr = null;
+        break;
+      }catch(e){
+        lastErr = e;
+        await new Promise(res => setTimeout(res, 1200 * attempt));
+      }
     }
+    if(lastErr){ pill("bad", "✗ " + (label || cmd.type) + " — could not send: " + lastErr.message + " — tap again to retry."); return; }
+    fetch("https://purge.jsdelivr.net/gh/mankhem/alphapilot-data@data/commands.json").catch(()=>{});
   }
-  if(lastErr){ pill("bad", "✗ " + (label || cmd.type) + " — could not send: " + lastErr.message + " — tap again to retry."); return; }
-  fetch("https://purge.jsdelivr.net/gh/mankhem/alphapilot-data@data/commands.json").catch(()=>{});
-  watchCommand(full.id, label || cmd.type, cmd);
+  watchCommand(full.id, label || cmd.type, cmd, viaRelay);
   setTimeout(loadCmdLog, 4000); setTimeout(loadCmdLog, 16000); setTimeout(()=>{loadCmdLog(); loadSnap();}, 32000);
 }
 let pillTimer = null;
@@ -645,7 +657,7 @@ function pill(state, msg, holdMs){
   if(pillTimer) clearTimeout(pillTimer);
   if(holdMs) pillTimer = setTimeout(()=>{ p.style.display = "none"; }, holdMs);
 }
-async function watchCommand(id, label, cmd){
+async function watchCommand(id, label, cmd, viaRelay){
   pill("wait", "⏳ " + label + " — sent, waiting for the engine…");
   let baseQty = null;
   if(cmd.type === "close" && SNAP && SNAP.positions){
@@ -653,14 +665,29 @@ async function watchCommand(id, label, cmd){
     baseQty = bp ? Math.abs(+bp.qty) : 0;
   }
   let result = null;
-  for(let i = 0; i < 40 && !result; i++){
-    await new Promise(r => setTimeout(r, 4000));
-    try{
-      const j = await fetchRepoFile("commands.json", CMDS_URL);
-      const c = (j.commands || []).find(x => x.id === id);
-      if(c && c.status === "done") result = c.result || "done";
-    }catch(e){}
-    loadCmdLog();
+  if(viaRelay){
+    // Relay: the commander posts the outcome back to the Worker —
+    // poll /cmdstatus at 1s (the GitHub/CDN watch below needs ~4s
+    // per look and a CDN purge on top).
+    for(let i = 0; i < 60 && !result; i++){
+      await new Promise(r => setTimeout(r, 1000));
+      try{
+        const r = await fetch(RELAY + "/cmdstatus?k=" + encodeURIComponent(STREAM_K) + "&id=" + encodeURIComponent(id), {cache:"no-store"});
+        const j = await r.json();
+        if(j.status === "done") result = j.result || "done";
+        else if(j.status === "failed") result = "FAILED: " + (j.result || "command failed");
+      }catch(e){}
+    }
+  } else {
+    for(let i = 0; i < 40 && !result; i++){
+      await new Promise(r => setTimeout(r, 4000));
+      try{
+        const j = await fetchRepoFile("commands.json", CMDS_URL);
+        const c = (j.commands || []).find(x => x.id === id);
+        if(c && c.status === "done") result = c.result || "done";
+      }catch(e){}
+      loadCmdLog();
+    }
   }
   if(!result){ pill("wait", "⏳ " + label + " — still waiting. Check the command log below.", 20000); return; }
   if(result.indexOf("FAILED") !== 0){ pill("ok", "✓ " + label + " — " + result, 20000); loadSnap(); return; }
