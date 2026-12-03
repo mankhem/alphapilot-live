@@ -127,19 +127,6 @@
 
   <div class="grid">
     <div class="card">
-      <h2>ALPHA SPX — MANUAL TRADE</h2>
-      <div class="mut" style="margin-bottom:8px">Your hand trade. DAY limit at your MAX — fills only inside your band, never above it. No ladder: you manage it with the BE buttons, Swing and Close. Members copy your fill and your moves.</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
-        <label class="mut">Expiry<br><input type="date" id="spxExp" style="padding:7px"></label>
-        <label class="mut">Type<br><span style="display:flex;gap:5px"><button id="spxCall" class="on">CALL</button><button id="spxPut">PUT</button></span></label>
-        <label class="mut">Strike<br><span style="display:flex;gap:5px;align-items:center"><button id="spxDn" style="padding:7px 10px">−5</button><input type="number" id="spxStrike" step="5" style="width:90px;padding:7px"><button id="spxUp" style="padding:7px 10px">+5</button></span></label>
-        <label class="mut">Fill min<br><input type="number" id="spxLo" step="0.05" min="0" style="width:80px;padding:7px"></label>
-        <label class="mut">Fill max<br><input type="number" id="spxHi" step="0.05" min="0" style="width:80px;padding:7px"></label>
-        <label class="mut">Qty<br><input type="number" id="spxQty" step="1" min="1" max="50" value="1" style="width:60px;padding:7px"></label>
-        <button id="spxEnter" style="background:#14532d;border-color:#22c55e;color:#bbf7d0;padding:9px 16px">ENTER TRADE</button>
-      </div>
-    </div>
-    <div class="card">
       <h2>OPEN POSITIONS</h2>
       <div class="mut" id="hdrPosted" style="margin-bottom:6px">STYLE 1 • BULLISH ALERTS</div>
       <div id="posPosted"></div>
@@ -185,7 +172,20 @@
         <div id="cmdLog" class="mut">No commands yet today.</div>
       </div>
   </div>
-  <footer>Broker is ground truth · Paper account only · AlphaPilot</footer>
+  <div class="card">
+      <h2>ALPHA SPX — MANUAL TRADE</h2>
+      <div class="mut" style="margin-bottom:8px">Your hand trade. DAY limit at your MAX — fills only inside your band, never above it. No ladder: you manage it with the BE buttons, Swing and Close. Members copy your fill and your moves.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+        <label class="mut">Expiry<br><input type="date" id="spxExp" style="padding:7px"></label>
+        <label class="mut">Type<br><span style="display:flex;gap:5px"><button id="spxCall" class="on">CALL</button><button id="spxPut">PUT</button></span></label>
+        <label class="mut">Strike<br><span style="display:flex;gap:5px;align-items:center"><button id="spxDn" style="padding:7px 10px">−5</button><input type="number" id="spxStrike" step="5" style="width:90px;padding:7px"><button id="spxUp" style="padding:7px 10px">+5</button></span></label>
+        <label class="mut">Fill min<br><input type="number" id="spxLo" step="0.05" min="0" style="width:80px;padding:7px"></label>
+        <label class="mut">Fill max<br><input type="number" id="spxHi" step="0.05" min="0" style="width:80px;padding:7px"></label>
+        <label class="mut">Qty<br><input type="number" id="spxQty" step="1" min="1" max="50" value="1" style="width:60px;padding:7px"></label>
+        <button id="spxEnter" style="background:#14532d;border-color:#22c55e;color:#bbf7d0;padding:9px 16px">ENTER TRADE</button>
+      </div>
+    </div>
+    <footer>Broker is ground truth · Paper account only · AlphaPilot</footer>
 </div>
 
 <div id="modal"><div class="box">
