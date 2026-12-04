@@ -262,8 +262,18 @@ function pusherWindowOpen(d){
   }catch(e){ return true; }
 }
 
+const TYPED = {};
+function typedVal(occ, field, armed){ const k = occ+"|"+field; return (k in TYPED) ? TYPED[k] : (armed==null?"":armed); }
+document.addEventListener("input", e => {
+  const t = e.target; if(!t || !t.dataset) return;
+  if(t.dataset.bracketInput) TYPED[t.dataset.bracketInput+"|bracket"] = t.value;
+  if(t.dataset.ocoSell) TYPED[t.dataset.ocoSell+"|ocoSell"] = t.value;
+  if(t.dataset.ocoStop) TYPED[t.dataset.ocoStop+"|ocoStop"] = t.value;
+});
 function render(){
   if(!SNAP) return;
+  const ae = document.activeElement;
+  const typing = !!(ae && ae.dataset && (ae.dataset.bracketInput || ae.dataset.ocoSell || ae.dataset.ocoStop));
   $("netLiq").textContent = money(SNAP.netLiq);
   const dp = $("dayPnl"); dp.textContent = money(SNAP.dayPnL); dp.className = cls(SNAP.dayPnL||0);
   const ageMin = (Date.now() - new Date(SNAP.collectedAt).getTime())/60000;
@@ -291,8 +301,9 @@ function render(){
     '<div class="pl '+cls(p.unrealizedPnL)+'">'+money(p.unrealizedPnL)+'<span>'+(p.pnlPct>=0?"+":"")+p.pnlPct+'%</span>'+
     '<span style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">'+((["posted","postedBearish","playbook","spxManual"].includes(p.style))?((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button>':"")+[10,20,50].map(pc=>'<button data-bepct="'+p.occ+'" data-pct="'+(pc/100)+'" title="Set this trade stop at entry +'+pc+'% \u2014 raise-only, this trade only" style="'+((p.bePct||0)>=pc?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +'+pc+'%</button>').join("")+'<button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
     '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button>'+
-    '<span style="display:inline-flex;gap:4px;align-items:center"><input data-bracket-input="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell floor" value="'+(p.bracketFloor||"")+'" title="Sell bracket: a DAY limit sell for the FULL position rests at this floor — fills at the floor or better, never below" style="width:76px;padding:4px 6px;font-size:12px"><button data-bracket-set="'+p.occ+'" title="Rest the sell bracket at the floor in the box — tapping again with a new floor replaces the resting order" style="'+(p.bracketFloor?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SELL @ FLOOR</button>'+(p.bracketFloor?'<button data-bracket-cancel="'+p.occ+'" title="Cancel the resting sell bracket">✕ '+(+p.bracketFloor).toFixed(2)+'</button>':"")+'</span>'+(p.style==="spxManual"?'<span style="display:inline-flex;gap:4px;align-items:center"><input data-oco-sell="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell at" value="'+(p.oco&&p.oco.sellAt!=null?p.oco.sellAt:"")+'" title="OCO sell leg: a DAY limit sell for the FULL position at this price — fills at this price or better" style="width:70px;padding:4px 6px;font-size:12px"><input data-oco-stop="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Stop at" value="'+(p.oco&&p.oco.stopAt!=null?p.oco.stopAt:"")+'" title="OCO stop leg: the engine watches the live price about every 2 seconds and market-sells if it touches this trigger" style="width:70px;padding:4px 6px;font-size:12px"><button data-oco-set="'+p.occ+'" title="Arm the OCO pair — one leg cancels the other; arming again with new numbers replaces the pair in place" style="'+(p.oco?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SET OCO</button>'+(p.oco?'<button data-oco-cancel="'+p.occ+'" title="Cancel both OCO legs">✕ OCO</button>':"")+'</span>':"")+'</span></div></div>').join("")
+    '<span style="display:inline-flex;gap:4px;align-items:center"><input data-bracket-input="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell floor" value="'+typedVal(p.occ,"bracket",p.bracketFloor||"")+'" title="Sell bracket: a DAY limit sell for the FULL position rests at this floor — fills at the floor or better, never below" style="width:76px;padding:4px 6px;font-size:12px"><button data-bracket-set="'+p.occ+'" title="Rest the sell bracket at the floor in the box — tapping again with a new floor replaces the resting order" style="'+(p.bracketFloor?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SELL @ FLOOR</button>'+(p.bracketFloor?'<button data-bracket-cancel="'+p.occ+'" title="Cancel the resting sell bracket">✕ '+(+p.bracketFloor).toFixed(2)+'</button>':"")+'</span>'+(p.style==="spxManual"?'<span style="display:inline-flex;gap:4px;align-items:center"><input data-oco-sell="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell at" value="'+typedVal(p.occ,"ocoSell",(p.oco&&p.oco.sellAt!=null?p.oco.sellAt:""))+'" title="OCO sell leg: a DAY limit sell for the FULL position at this price — fills at this price or better" style="width:70px;padding:4px 6px;font-size:12px"><input data-oco-stop="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Stop at" value="'+typedVal(p.occ,"ocoStop",(p.oco&&p.oco.stopAt!=null?p.oco.stopAt:""))+'" title="OCO stop leg: the engine watches the live price about every 2 seconds and market-sells if it touches this trigger" style="width:70px;padding:4px 6px;font-size:12px"><button data-oco-set="'+p.occ+'" title="Arm the OCO pair — one leg cancels the other; arming again with new numbers replaces the pair in place" style="'+(p.oco?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SET OCO</button>'+(p.oco?'<button data-oco-cancel="'+p.occ+'" title="Cancel both OCO legs">✕ OCO</button>':"")+'</span>':"")+'</span></div></div>').join("")
     : '';
+  if(!typing){
   $("posPosted").innerHTML = renderPos(pos.filter(p=>p.style==="posted"));
   $("posPostedBearish").innerHTML = renderPos(pos.filter(p=>p.style==="postedBearish"));
   $("posPlaybook").innerHTML = renderPos(pos.filter(p=>p.style==="playbook"));
@@ -303,6 +314,7 @@ function render(){
   $("posNone").innerHTML = pos.length ? "" : '<div class="mut" style="padding:6px 0">No open positions right now</div>';
   const other = pos.filter(p=>p.style!=="posted"&&p.style!=="postedBearish"&&p.style!=="playbook"&&p.style!=="spyvwap"&&p.style!=="style4"&&p.style!=="spxManual");
   $("posOther").innerHTML = other.length ? '<div class="mut" style="margin:12px 0 6px">UNASSIGNED</div>' + renderPos(other) : "";
+  }
   const oo = SNAP.openOrders||[];
   $("openOrders").innerHTML = oo.length ? oo.map(o =>
     '<div class="pos"><div><b>'+o.action+'</b> '+o.contractLabel+' ×'+(+o.qty)+
@@ -369,6 +381,7 @@ function render(){
     const inp = document.querySelector('[data-bracket-input="'+p.occ+'"]');
     const floor = inp ? parseFloat(inp.value) : NaN;
     if(!(floor > 0)){ toast("Type a sell floor above 0 first — the bracket rests a limit sell at that price."); return; }
+    delete TYPED[p.occ+"|bracket"];
     confirmAction((p.bracketFloor?"Replace":"Set") + " sell bracket — " + p.ticker + " " + p.strike + p.right + "?",
       "A DAY limit sell for ALL " + (+p.qty) + " contract(s) rests at " + floor.toFixed(2) + " (paper). It fills at " + floor.toFixed(2) + " or better — never below. " + (p.bracketFloor ? "This replaces the resting bracket at " + (+p.bracketFloor).toFixed(2) + ". " : "") + "The system always wins: any stop, ladder exit or the 3:50 PM ET flatten cancels the bracket first and sells its way. Members holding a copy rest the same floor on theirs.",
       {type:"bracketsell", occ:p.occ, floor});
@@ -387,6 +400,7 @@ function render(){
     const tInp = document.querySelector('[data-oco-stop="'+p.occ+'"]');
     const sellAt = sInp && sInp.value !== "" ? parseFloat(sInp.value) : null;
     const stopAt = tInp && tInp.value !== "" ? parseFloat(tInp.value) : null;
+    delete TYPED[p.occ+"|ocoSell"]; delete TYPED[p.occ+"|ocoStop"];
     if(sellAt === null && stopAt === null){ toast("Type a Sell at and/or a Stop at price first — the OCO needs at least one leg."); return; }
     if((sellAt !== null && !(sellAt > 0)) || (stopAt !== null && !(stopAt > 0))){ toast("OCO prices must be above 0."); return; }
     const cmd = {type:"ocoset", occ:p.occ};
